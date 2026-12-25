@@ -1,0 +1,31 @@
+# Render Blueprint — deploys the FastAPI backend.
+# Render dashboard → New → Blueprint → pick your repo.
+services:
+  - type: web
+    name: pingpulse-bd-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    # ONE worker only: each worker would start its own scheduler and double-check every URL.
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: DATABASE_URL
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false
+      - key: ADMIN_TOKEN
+        generateValue: true
+      - key: CORS_ORIGINS
+        sync: false
+      - key: PUBLIC_APP_URL
+        sync: false
+      - key: FAILURE_THRESHOLD
+        value: "2"
+      - key: ALERT_TIMEZONE
+        value: Asia/Dhaka
