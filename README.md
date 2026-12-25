@@ -39,7 +39,7 @@ pingpulse-bd/
 
 ## Live demo
 
-**[Open the live demo](https://YOUR-PROJECT.vercel.app/areas)**. It runs on a simulated network: faults happen by themselves and the app works out the cause. No real ISP is connected.
+**[Open the live demo](https://pingpulse-bd.vercel.app/areas)**. It runs on a simulated network: faults happen by themselves and the app works out the cause. No real ISP is connected.
 
 To publish it: import this repository in Vercel, set **Root Directory** to `frontend`, and deploy. Without a `NEXT_PUBLIC_API_URL` the site runs in demo mode.
 
