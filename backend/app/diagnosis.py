@@ -77,13 +77,15 @@ def diagnose(area: AreaSignals, areas: dict[int, AreaSignals], previous: str) ->
 
     if _parent_cut_off(area, areas):
         return UPSTREAM, "An area between this one and the main office is also unreachable."
+    if previous in (POWER, BATTERY):
+        return BATTERY, "Power was already out, then the UPS device went silent too."
     roots = [a for a in areas.values() if a.parent_id is None and (a.mains, a.ups) != (None, None)]
     if len(roots) >= 2 and all(r.cut_off for r in roots):
         return CORE, "Every area went silent, which points to the main uplink, not to one area."
     if area.mains is None or area.ups is None:
         return UNKNOWN, "Only one device is set up here, so power and fiber look the same."
-    if previous in (POWER, BATTERY):
-        return BATTERY, "Power was already out, then the UPS device went silent too."
+    if previous == UPS_DEVICE:
+        return UNKNOWN, "The UPS device was already dead, so power and fiber look the same."
     if previous == UPSTREAM:
         return UNKNOWN, "Still silent after the area before it came back."
     return FIBER, "Both devices went silent together. A power cut would have left the UPS device up."

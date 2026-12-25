@@ -29,6 +29,13 @@ class DiagnosisTest(unittest.TestCase):
         self.assertEqual(cause(area(1, False, False), HEALTHY, previous=POWER), BATTERY)
         self.assertEqual(cause(area(1, False, False), HEALTHY, previous=BATTERY), BATTERY)
 
+    def test_power_cut_with_an_already_dead_ups_is_not_called_a_fiber_cut(self):
+        self.assertEqual(cause(area(1, False, False), HEALTHY, previous=UPS_DEVICE), UNKNOWN)
+
+    def test_load_shedding_everywhere_is_not_an_uplink_fault(self):
+        for before in (POWER, BATTERY):
+            self.assertEqual(cause(area(1, False, False), area(2, False, False), previous=before), BATTERY)
+
     def test_one_device_is_not_enough(self):
         self.assertEqual(cause(area(1, None, False), HEALTHY), UNKNOWN)
         self.assertEqual(cause(area(1, None, None), HEALTHY), OK)

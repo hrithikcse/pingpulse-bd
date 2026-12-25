@@ -31,6 +31,29 @@ def _out(page: StatusPage) -> StatusPageOut:
     )
 
 
+_SAFE_REASONS = (
+    "HTTP ",
+    "Connection Timeout",
+    "Read Timeout",
+    "Write Timeout",
+    "Timeout",
+    "Too Many Redirects",
+    "DNS Resolution Failed",
+    "Connection Refused",
+    "Connection Reset by Peer",
+    "Server closed the connection",
+    "No ping reply",
+    "Host unreachable",
+)
+
+
+def public_reason(reason: str) -> str:
+    """The incident reason without details (e.g. a certificate's host name) that reveal the target."""
+    if reason.startswith("SSL"):
+        return "SSL error"
+    return reason if reason.startswith(_SAFE_REASONS) else "Service unavailable"
+
+
 def _load_monitors(db: Session, ids: list[int]) -> list[Monitor]:
     unique = list(dict.fromkeys(ids))
     if not unique:
@@ -157,7 +180,7 @@ def public_status(slug: str, db: Session = Depends(get_db)):
         overall=overall,
         monitors=public_monitors,
         active_incidents=[
-            PublicIncident(monitor_name=i.monitor.name, started_at=i.started_at, reason=i.reason)
+            PublicIncident(monitor_name=i.monitor.name, started_at=i.started_at, reason=public_reason(i.reason))
             for i in open_incidents
         ],
         generated_at=utcnow(),

@@ -12,6 +12,7 @@ from .alerts import AreaAlert, dispatch_area_alert
 from .config import settings
 from .database import SessionLocal
 from .diagnosis import OK, UPSTREAM, AreaSignals, diagnose
+from .engine import HTTP_RETRY_SECONDS
 from .models import Area, Monitor, Outage, utcnow
 
 logger = logging.getLogger("pingpulse.areas")
@@ -62,10 +63,18 @@ class AreaEngine:
     def _settle_seconds(devices: list[Monitor]) -> float:
         """The two devices are never noticed down in the same instant; deciding too early
         would call every fiber cut a power cut for a moment."""
-        if settings.live_check_seconds > 0:
-            return max(settings.diagnosis_settle_seconds, settings.live_check_seconds * 3)
-        slowest = max((m.interval_seconds + m.timeout_seconds for m in devices), default=0)
-        return max(settings.diagnosis_settle_seconds, slowest * settings.failure_threshold)
+
+        def slowest_notice(m: Monitor) -> float:
+            """Longest time until this device's failure is noticed."""
+            is_http = m.url.lower().startswith(("http://", "https://"))
+            if settings.live_check_seconds > 0 and not is_http:
+                return settings.live_check_seconds * 3
+            if settings.live_check_seconds > 0 and settings.http_live_check_seconds > 0:
+                tries = settings.failure_threshold
+                return settings.http_live_check_seconds + tries * (m.timeout_seconds + HTTP_RETRY_SECONDS)
+            return (m.interval_seconds + m.timeout_seconds) * settings.failure_threshold
+
+        return max([settings.diagnosis_settle_seconds, *(slowest_notice(m) for m in devices)])
 
     def tick(self) -> list[AreaAlert]:
         alerts: list[AreaAlert] = []

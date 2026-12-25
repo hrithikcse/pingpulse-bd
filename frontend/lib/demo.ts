@@ -56,13 +56,15 @@ export function diagnose(area: Signals, all: Signals[], previous: Cause): [Cause
     return ["ok", ""];
   }
   if (parentCutOff(area, all)) return ["upstream", "An area between this one and the main office is also unreachable."];
+  if (previous === "power" || previous === "battery")
+    return ["battery", "Power was already out, then the UPS device went silent too."];
   const roots = all.filter((a) => a.parent_id === null && !(a.mains === null && a.ups === null));
   if (roots.length >= 2 && roots.every(cutOff))
     return ["core", "Every area went silent, which points to the main uplink, not to one area."];
   if (area.mains === null || area.ups === null)
     return ["unknown", "Only one device is set up here, so power and fiber look the same."];
-  if (previous === "power" || previous === "battery")
-    return ["battery", "Power was already out, then the UPS device went silent too."];
+  if (previous === "ups_device")
+    return ["unknown", "The UPS device was already dead, so power and fiber look the same."];
   if (previous === "upstream") return ["unknown", "Still silent after the area before it came back."];
   return ["fiber", "Both devices went silent together. A power cut would have left the UPS device up."];
 }

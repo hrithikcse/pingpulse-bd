@@ -23,9 +23,11 @@ logger = logging.getLogger("pingpulse.engine")
 
 SSL_RECHECK_EVERY = timedelta(hours=6)
 
-# Live checks: a link that is cut usually hangs instead of refusing, so waiting for the
+# Live ping/tcp checks: a link that is cut usually hangs instead of refusing, so waiting for the
 # monitor's full timeout would delay the alert. Allow 3x the last known latency, at least this.
 LIVE_MIN_TIMEOUT = 2.0
+LIVE_RETRY_SECONDS = 0.5
+HTTP_RETRY_SECONDS = 3.0
 LIVE_MAX_CONCURRENT = 100
 # A site answering "429 Too Many Requests" gets no live checks for this long.
 LIVE_BACKOFF_SECONDS = 300
@@ -43,6 +45,10 @@ class MonitorSnapshot:
     status: str
     last_latency_ms: Optional[float]
 
+    @property
+    def is_http(self) -> bool:
+        return self.url.lower().startswith(("http://", "https://"))
+
 
 class MonitorEngine:
     def __init__(self) -> None:
@@ -54,6 +60,7 @@ class MonitorEngine:
         self._live_semaphore: Optional[asyncio.Semaphore] = None
         self._live_running: set[int] = set()
         self._live_backoff: dict[int, float] = {}
+        self._http_live_started: dict[int, float] = {}
         # per monitor: one writer at a time, and when the newest applied check began
         self._locks: dict[int, asyncio.Lock] = {}
         self._applied_start: dict[int, float] = {}
@@ -193,7 +200,8 @@ class MonitorEngine:
     # ---------- live checks (instant up/down detection) ----------
 
     async def _run_live_loop(self) -> None:
-        """Probes every active monitor every few seconds, on top of the scheduled checks.
+        """Probes active monitors on top of the scheduled checks: ping/tcp targets every
+        LIVE_CHECK_SECONDS, http(s) targets only every HTTP_LIVE_CHECK_SECONDS.
 
         Only results that move the up/down state are saved, so check history and
         uptime figures keep following each monitor's own interval.
@@ -203,8 +211,14 @@ class MonitorEngine:
                 for snap in await asyncio.to_thread(self._active_snapshots):
                     if snap.id in self._live_running:
                         continue
-                    if time.monotonic() < self._live_backoff.get(snap.id, 0.0):
+                    now = time.monotonic()
+                    if now < self._live_backoff.get(snap.id, 0.0):
                         continue
+                    if snap.is_http:
+                        every = settings.http_live_check_seconds
+                        if every <= 0 or now - self._http_live_started.get(snap.id, -every) < every:
+                            continue
+                        self._http_live_started[snap.id] = now
                     self._live_running.add(snap.id)
                     self._spawn(self._live_check(snap))
             except Exception:  # noqa: BLE001 - keep the loop alive through DB hiccups
@@ -214,14 +228,14 @@ class MonitorEngine:
     async def _live_check(self, snap: MonitorSnapshot) -> None:
         try:
             timeout = float(snap.timeout_seconds)
-            if snap.status != "pending":
+            if not snap.is_http and snap.status != "pending":
                 timeout = min(timeout, max(LIVE_MIN_TIMEOUT, 3 * (snap.last_latency_ms or 0) / 1000))
             # A failure on an "up" link is re-tested right away until the threshold is
             # reached, instead of waiting for the next round.
             attempts = 1 if snap.status == "down" else settings.failure_threshold
             for attempt in range(attempts):
                 if attempt:
-                    await asyncio.sleep(0.5)
+                    await asyncio.sleep(HTTP_RETRY_SECONDS if snap.is_http else LIVE_RETRY_SECONDS)
                 assert self._live_semaphore is not None and self.client is not None
                 async with self._live_semaphore:
                     started = time.monotonic()

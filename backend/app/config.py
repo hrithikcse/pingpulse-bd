@@ -49,8 +49,9 @@ class Settings:
     public_app_url: str = _env("PUBLIC_APP_URL", "http://localhost:3000").rstrip("/")
 
     failure_threshold: int = max(1, _env_int("FAILURE_THRESHOLD", 2))
-    # seconds between live up/down probes of every monitor; 0 turns them off
+    # seconds between live up/down probes of ping:// and tcp:// monitors; 0 turns all live probes off
     live_check_seconds: int = max(0, _env_int("LIVE_CHECK_SECONDS", 2))
+    http_live_check_seconds: int = max(0, _env_int("HTTP_LIVE_CHECK_SECONDS", 15))
     # how long an area's devices must agree before a cause is announced
     diagnosis_settle_seconds: int = max(0, _env_int("DIAGNOSIS_SETTLE_SECONDS", 10))
     max_concurrent_checks: int = max(1, _env_int("MAX_CONCURRENT_CHECKS", 50))
