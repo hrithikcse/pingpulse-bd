@@ -8,6 +8,7 @@
  */
 import { ApiError } from "./api";
 import type { Area, CheckPoint, Incident, Monitor, Outage, OutageCause } from "./types";
+import { STATUS_CHANGED_EVENT } from "./usePolling";
 
 type Cause = OutageCause | "ok";
 type Fault = "power" | "battery" | "fiber" | "ups_device";
@@ -199,6 +200,7 @@ const openOutage = (areaId: number) => outages.find((o) => o.area_name === areaB
 
 function tick() {
   const now = Date.now();
+  let changed = false;
   stepFaults(now);
   const dead = live ? deadDevices(live, now) : [];
 
@@ -213,6 +215,7 @@ function tick() {
     const since = seenDown.get(id)!;
     if (now - since < (isDead ? DETECT_MS : SEC)) continue;
     seenDown.delete(id);
+    changed = true;
     if (down) down.end = now;
     else downs.push({ id: nextId++, monitor: id, start: since, end: null });
   }
@@ -233,6 +236,7 @@ function tick() {
     }
     if (now - waiting.since < SETTLE_MS) continue;
     pending.delete(s.id);
+    changed = true;
     if (cause === "ok") outage!.resolved_at = iso(waiting.since);
     else if (outage) Object.assign(outage, { cause, evidence, label: CAUSES[cause].label });
     else outages.push(makeOutage(s.id, cause, evidence, waiting.since, null));
@@ -240,6 +244,7 @@ function tick() {
       setStory({ ...story, verdict: CAUSES[cause].label, correct: cause === live.fault });
     }
   }
+  if (changed) window.dispatchEvent(new Event(STATUS_CHANGED_EVENT));
 }
 
 function stepFaults(now: number) {
