@@ -40,7 +40,7 @@ export function DemoBanner() {
         <div>
           <dt className="text-xs text-zinc-500">What the app says</dt>
           <dd className={clsx(story.verdict && story.correct ? "text-emerald-400" : "text-zinc-300")}>
-            {story.verdict ? `${story.verdict}${story.correct ? " (correct)" : ""}` : "No diagnosis yet"}
+            {story.verdict ? `${story.verdict}${story.correct ? " ✓ matches what happened" : ""}` : "No diagnosis yet"}
           </dd>
         </div>
       </dl>

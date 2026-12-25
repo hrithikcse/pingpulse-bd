@@ -3,6 +3,8 @@
 **Outage diagnosis for local ISPs: tells a power cut from a fiber fault, so a technician is only sent when one is needed.** Also monitors websites, APIs and servers.
 Built for local ISPs, e-commerce sites and developers in Bangladesh.
 
+[![PingPulse BD demo: load shedding in Uttara, correctly diagnosed as a power cut](docs/demo.png)](https://pingpulse-bd.vercel.app/areas)
+
 - **Finds the cause, not just the outage:** power cut, fiber fault, dead UPS, or a problem further up the line ([how it works](#6-areas-power-cut-or-fiber-fault))
 - Own **ICMP ping** implementation and **TCP handshake** checks next to HTTP (`ping://10.0.0.1`, `tcp://10.0.0.1:22`)
 - **Virtual ISP lab** with real Linux routing, to create faults on demand
