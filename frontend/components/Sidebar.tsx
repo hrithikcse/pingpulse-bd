@@ -4,6 +4,7 @@ import clsx from "clsx";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Activity, AlertOctagon, Globe, LayoutDashboard, MapPin, Settings, Volume2, Mic } from "lucide-react";
+import { DEMO } from "@/lib/api";
 import { useSoundAlertPrefs, testAlertNow } from "@/lib/useSoundAlerts";
 
 const NAV = [
@@ -11,7 +12,8 @@ const NAV = [
   { href: "/areas", label: "Areas", icon: MapPin },
   { href: "/incidents", label: "Incidents", icon: AlertOctagon },
   { href: "/status-pages", label: "Status Pages", icon: Globe },
-  { href: "/settings", label: "Settings", icon: Settings },
+  // the demo has no backend, so there is nothing to set up
+  ...(DEMO ? [] : [{ href: "/settings", label: "Settings", icon: Settings }]),
 ];
 
 function isActive(pathname: string, href: string) {
